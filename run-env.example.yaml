@@ -1,0 +1,35 @@
+# ==========================================================================
+# Deploy-time environment reference (placeholders only — NO secrets).
+# The real run-env.yaml is gitignored. Use this as a checklist when setting
+# variables in the Railway dashboard (or `railway variables`).
+# The app itself reads config from process env / .env, not from this file.
+# ==========================================================================
+GOOGLE_CLOUD_PROJECT: "your-gcp-project-id"
+GOOGLE_CLOUD_LOCATION: "us-central1"
+USE_VERTEX_AI: "false"
+GEMINI_API_KEY: "your-gemini-api-key"
+GEMINI_DEFAULT_MODEL: "gemini-live-2.5-flash-native-audio"
+GEMINI_TEXT_CHAT_MODEL: "gemini-2.0-flash"
+GEMINI_FALLBACK_TEXT_MODEL: "gemini-live-2.5-flash"
+GEMINI_DEFAULT_VOICE: "Leda"
+BACKEND_HOST: "0.0.0.0"
+BACKEND_PORT: "8000"
+DEFAULT_ENABLE_VAD: "true"
+DEFAULT_ENABLE_INTERRUPTION: "true"
+DEFAULT_INPUT_TRANSCRIPTION: "true"
+DEFAULT_OUTPUT_TRANSCRIPTION: "true"
+DEFAULT_ENABLE_VIDEO: "false"
+DEFAULT_OUTPUT_MODE: "audio"
+LOG_LEVEL: "INFO"
+DB_HOST: "your-db-host"
+DB_PORT: "5432"
+DB_USER: "postgres"
+DB_PASSWORD: "your-db-password"
+DB_NAME: "loan_db"
+SMS_PROVIDER: "mock"
+# TWILIO_ACCOUNT_SID: ""
+# TWILIO_AUTH_TOKEN: ""
+# TWILIO_PHONE_NUMBER: ""
+# SMSLOCAL_API_KEY: ""
+# SMSLOCAL_SENDER_ID: ""
+FORM_URL: "https://your-frontend.example.com/loan-application"
