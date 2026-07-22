@@ -1,24 +1,73 @@
-# 🤖 AI Form-Filling Agent — Backend
+# 🤖 Agentic Real-Time Loan Application Agent
 
-A production-ready **FastAPI** backend that pairs **Google Gemini Live API** (real-time voice + text) with **Playwright** browser automation to build a conversational agent that fills out a multi-step web form on the user's behalf — while you watch the browser do it live over noVNC.
+> A voice-first, multilingual AI agent that completes an entire multi-step loan application **for** the customer — understanding natural speech, normalizing messy human input, and driving a real browser to fill and submit the form in real time, all while a human can watch it happen live.
 
-The user talks (or types); the agent understands, validates and normalizes the input, and drives a real Chromium browser to complete a 5-step loan-application form step by step.
+Built with **FastAPI**, **Google Gemini Live API** (real-time voice + text), and **Playwright** browser automation.
 
 ---
 
-## ✨ What it does
+## 🔴 The problem
+
+For most banks and NBFCs in India, the moment a customer wants a loan is also the moment the process becomes slow, manual, and expensive. A loan application is not one action — it's a **multi-step data-collection and verification workflow**, and today that workflow leans heavily on human effort:
+
+- **It is manual and staff-intensive.** Customers visit a branch or get on a call, and a relationship manager or tele-caller walks them through the form field by field — mobile number, OTP, PAN, full name, date of birth, income, a broken-down address, employment type, consents. Every assisted application consumes real staff minutes, and that cost scales linearly with volume.
+- **It is confusing, so people abandon it.** Multi-step digital forms have steep drop-off. Applicants stall on fields they don't understand (What format is PAN? Which "income"? Why is the address split into building / road / pincode?), hit validation errors, fumble the OTP, and simply leave. Every abandoned form is a lost customer the bank already paid to acquire.
+- **It is error-prone.** Manually keyed data is full of avoidable mistakes — a PAN in the wrong case, a date typed as "31 July 2003" instead of `2003-07-31`, a state spelled "Madhaya Pradesh." Each bad field means a rejection, a callback, and rework further down the funnel.
+- **It excludes people.** A large share of applicants are not comfortable typing into an English web form. If the only way in is a keyboard and English, millions of otherwise-eligible customers are shut out — a real financial-inclusion gap.
+- **It is slow.** The back-and-forth of explaining a field, correcting a format, re-reading it back, and re-keying it turns what should be a two-minute task into a drawn-out, repetitive effort — repeated for every single applicant.
+
+### Why this is genuinely hard to automate
+
+A naïve chatbot doesn't solve it. Doing this properly means handling several hard problems **at once**:
+
+1. **Real-time, interruptible voice** — low-latency, bidirectional audio with transcription, not a turn-based text box.
+2. **Messy human input → strict machine formats** — people say *"about one lakh"*, *"thirty-first July oh-three"*, or mix Hindi and English mid-sentence. The system has to understand that and emit `100000`, `2003-07-31`, and clean field values.
+3. **Actually operating a real form** — not just chatting *about* the application, but clicking the right buttons, entering values into the real inputs, handling the OTP step, moving through five stateful steps, and reacting to the form's own validation errors.
+4. **Guardrails on an LLM** — the model must fill fields *exactly*, never invent a value the user didn't give, and call its tools with a strict schema — otherwise it silently corrupts an application.
+
+That combination — live voice **+** language understanding **+** input normalization **+** real browser control **+** reliability — is the actual engineering challenge this project takes on.
+
+---
+
+## 🟢 The solution — what this project does
+
+This project replaces the human-in-the-loop, form-by-form data entry with an **autonomous conversational agent**. The customer simply talks (or types); the agent does everything a human assistant would do — but the form-operation work that used to take minutes of staff effort now happens in **seconds**, and it needs no staff at all.
+
+Under the hood, the Gemini model is given two tools — `fill_field` and `click_button`. It holds a natural conversation, and as it gathers each answer it calls those tools; the backend executes them against the **real loan form in a live Chromium browser** via Playwright, feeds the result back to the model, and the conversation continues until the application is submitted.
+
+### Problem → how this agent handles it
+
+| The manual pain point | How the agent removes it |
+|---|---|
+| Staff walk each applicant through the form | The agent runs the whole intake autonomously — no human assist needed |
+| Applicants abandon confusing multi-step forms | Turn-by-turn, plain-language conversation; the user just answers questions |
+| Typing errors (PAN case, date format, misspelled state) | The agent normalizes and validates every value **before** it's submitted |
+| English-only, keyboard-only forms exclude users | Voice-first, and understands multiple Indian languages (Hindi, Tamil, Telugu, Bengali, …) |
+| OTP friction and retries | The OTP step is handled inline as part of the flow |
+| Minutes of manual data entry per application | Field entry and step submission are programmatic and near-instant |
+| No visibility / auditability of an assisted session | The live browser is streamed over noVNC — anyone can watch (or record) exactly what was filled |
+
+### Concretely, the agent can
+
+- Convert amounts: *"1 lakh"* → `100000`, *"5 lakh"* → `500000`
+- Convert spoken/written dates: *"31 july 2003"* → `2003-07-31`
+- Auto-correct common misspellings: *"Madhaya Pradesh"* → `"Madhya Pradesh"`
+- Validate **PAN, phone, email and pincode** formats before filling
+- Understand many Indian languages by voice, while always replying in clear English
+- Complete the full **5-step** application: mobile → OTP → PAN & consents → personal/address/income details → submit
+
+> These normalization and language behaviors are defined in **`system_prompt.txt`** and executed by the model — so the agent's behavior can be tuned or re-branded by editing one file, no code change required.
+
+---
+
+## ✨ Feature overview
 
 - **Conversational form filling** — a voice/text agent collects information turn-by-turn and fills the form for the user.
 - **Real Chromium, watchable live** — the agent controls a headed browser inside the container; you can watch every keystroke and click at `/vnc/vnc.html` (noVNC).
 - **Two interaction modes over one WebSocket**
   - `talk` — native-audio voice conversation (Gemini Live API), with input/output transcription.
   - `chat` — text-only conversation with reliable function calling.
-- **Smart input handling (driven by the system prompt)**
-  - Amounts: `"1 lakh"` → `100000`, `"5 lakh"` → `500000`
-  - Dates: `"31 july 2003"` → `2003-07-31`
-  - Auto-corrects common misspellings (e.g. `"Madhaya Pradesh"` → `"Madhya Pradesh"`)
-  - Validates PAN, phone, email and pincode formats before submitting
-  - Understands many Indian languages (Hindi, Tamil, Telugu, Bengali, …) and always replies in English
+- **Robust, guard-railed tool use** — a strict system prompt keeps the model filling fields exactly, one tool call at a time, and stops it from inventing data or misusing the tools.
 - **Persistence & OTP** — PostgreSQL (async SQLAlchemy) for application + OTP records, with an SMS OTP service (mock / Twilio / SMSLocal).
 - **REST API + external-agent API** — a full loan-application REST API, plus HTTP tool endpoints so any external voice/chat agent platform can drive the same browser.
 - **One-container deploy** — FastAPI + Playwright + Xvfb + x11vnc + noVNC behind nginx, ready for Railway, Google Cloud Run, or any Docker host.
@@ -40,7 +89,7 @@ The user talks (or types); the agent understands, validates and normalizes the i
                  └─────────────────────────────────────────────────────────────────────────┘
 ```
 
-The Gemini model is given two function-calling tools (`fill_field`, `click_button`). As the conversation progresses it calls those tools; the backend executes them with Playwright against the target form, sends the result back to the model, and the model continues the dialogue.
+**The core loop:** user speaks → Gemini transcribes & understands → decides the next field → calls `fill_field` / `click_button` → FastAPI runs it with Playwright on the live form → result returns to the model → the model responds to the user and moves to the next step.
 
 ---
 
@@ -187,7 +236,7 @@ docker run -p 8080:8080 \
 ## 📁 Project structure
 
 ```
-ai-form-filling-agent-backend/
+.
 ├── app.py                 # FastAPI app, WebSocket handler, Gemini tool wiring
 ├── config.py              # Environment-driven configuration
 ├── playwright_service.py  # Browser automation + form field/button selector maps
@@ -215,6 +264,18 @@ ai-form-filling-agent-backend/
 ## 🧰 Tech stack
 
 Python · FastAPI · Google Gemini Live API (`google-genai`) · Playwright · PostgreSQL + SQLAlchemy (async) · WebSockets · nginx · Xvfb / x11vnc / noVNC · Docker.
+
+---
+
+## 🗺️ Roadmap
+
+Directions this can grow (not yet implemented):
+
+- **Outbound calling** — have the agent place the call to the applicant, instead of the applicant initiating the session.
+- **WhatsApp confirmation** — send a summary and application-ID confirmation to the applicant over WhatsApp after submission.
+- **Real-time eligibility** — plug in a scoring/decision service so an indicative offer is computed during the same conversation.
+- **Document capture & OCR** — let the applicant upload/scan KYC documents and auto-extract the fields.
+- **Analytics dashboard** — completion rates, drop-off points, and per-field error tracking.
 
 ---
 
